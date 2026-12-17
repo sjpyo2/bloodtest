@@ -1162,7 +1162,19 @@
       .group-hdr:hover {
         border-color: var(--bdr2);
       }
-          /* ═════ 종합결과분석 ═════ */
+          /* ═════ 환자 정보 선택 옵션 ═════ */
+      .pk-hint { font-size: 11px; color: var(--sub2); font-weight: 400; margin-left: 6px; }
+      .pk-wrap { margin: 6px 0 8px; display: grid; gap: 8px; }
+      .pk-gt { font-size: 11px; color: var(--sub); margin-bottom: 4px; font-weight: 700; }
+      .pk-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+      .pk-chip { background: var(--bg3); color: var(--text); border: 1px solid var(--bdr); border-radius: 16px; padding: 5px 11px; font-size: 12px; cursor: pointer; display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.25; text-align: left; font-family: inherit; }
+      .pk-chip small { font-size: 9.5px; color: var(--sub2); font-weight: 400; }
+      .pk-chip:hover { border-color: var(--blu); }
+      .pk-chip.on { background: var(--blu-pale); border-color: var(--blu); color: var(--blu); font-weight: 700; }
+      .pk-chip.on small { color: var(--blu); opacity: .8; }
+      .pk-preview { background: var(--bg3); border: 1px dashed var(--bdr2); border-radius: 10px; padding: 10px 12px; margin-top: 4px; }
+      .pk-pv-t { font-size: 12.5px; font-weight: 700; margin-bottom: 4px; }
+      /* ═════ 종합결과분석 ═════ */
       .sy-sec { scroll-margin-top: 72px; }
       .sy-bar-top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
       .sy-bar-top label { color:var(--sub); font-size:12px; }
@@ -1514,21 +1526,21 @@
             </div>
           </div>
           <div class="fg">
-            <label>복용 중인 약물</label
-            ><textarea
-              id="pt-meds"
-              rows="2"
-              placeholder="예: 아스피린 100mg, 메트포르민 500mg..."
-            ></textarea>
+            <label>현재 질환 <span class="pk-hint">대표 질환은 선택, 그 외는 직접 입력</span></label>
+            <div id="pick-disease" class="pk-wrap"></div>
+            <textarea id="pt-disease" rows="2" oninput="updatePickPreview()" placeholder="그 외 질환·수술력 직접 입력 (예: 만성 췌장염, 위 절제술...)"></textarea>
           </div>
           <div class="fg">
-            <label>현재 질환</label
-            ><textarea
-              id="pt-disease"
-              rows="2"
-              placeholder="예: 만성 췌장염, 당뇨 전단계..."
-            ></textarea>
+            <label>복용 중인 약물 <span class="pk-hint">계열을 선택하면 약물-검사 상호작용이 분석에 반영됩니다</span></label>
+            <div id="pick-meds" class="pk-wrap"></div>
+            <textarea id="pt-meds" rows="2" oninput="updatePickPreview()" placeholder="그 외 약물·용량 직접 입력 (예: 아스피린 100mg, 메트포르민 500mg...)"></textarea>
           </div>
+          <div class="fg">
+            <label>영양제·건강기능식품 <span class="pk-hint">검사 수치에 영향을 주는 제품은 꼭 선택하세요</span></label>
+            <div id="pick-supps" class="pk-wrap"></div>
+            <textarea id="pt-supps" rows="2" oninput="updatePickPreview()" placeholder="그 외 제품명·용량 직접 입력 (예: 비타민D 2000IU, 오메가3 1000mg...)"></textarea>
+          </div>
+          <div id="pick-preview" class="pk-preview"></div>
         </div>
         <div>
           <div class="card">
@@ -3585,6 +3597,7 @@
           "fbs",
           "smoke",
           "meds",
+          "supps",
           "disease",
           "memo",
         ].forEach((k) => {
@@ -3595,6 +3608,7 @@
         });
         renderFamilyHistory();
         updateBMI();
+        if (window.renderPickers) renderPickers();
       }
       function savePatient() {
         const p = db.patient;
@@ -3610,6 +3624,7 @@
           "fbs",
           "smoke",
           "meds",
+          "supps",
           "disease",
           "memo",
         ].forEach((k) => {
@@ -3619,6 +3634,7 @@
         });
         persist();
         updateBMI();
+        if (window.renderPickers) renderPickers();
         alert("저장되었습니다!");
       }
       function updateBMI() {
@@ -5876,18 +5892,78 @@
             w: ["Amylase", "Lipase", "Fasting Blood Sugar", "HbA1c", "Creatinine"], note: "췌장염 위험이 드물게 보고되어 심한 복통 시 아밀라제/리파제 확인이 필요합니다." },
           { k: "antipsy", n: "비정형 항정신병약", re: /올란자핀|쿠에티아핀|클로자핀|리스페리돈|아리피프라졸|olanzap|quetiap|clozap|risperid|aripip|자이프렉사|쎄로켈/i,
             w: ["Fasting Blood Sugar", "HbA1c", "Triglycerides", "LDL Cholesterol", "HDL Cholesterol", "WBC"], note: "체중·혈당·중성지방 상승 위험이 있어 대사 지표를 정기 확인합니다." },
-          { k: "biotin", n: "비오틴(검사 간섭)", re: /비오틴|biotin|비타민\s*B7|판토가/i,
-            w: ["TSH", "Free T4", "Free T3", "Vitamin D", "Ferritin(남)", "Ferritin(여)", "Cortisol"],
-            note: "고용량 비오틴은 면역분석법 검사(TSH·FT4·FT3·비타민D·페리틴·호르몬 등)를 왜곡할 수 있어 채혈 2~3일 전 중단 여부를 의료진과 상의하세요." },
-          { k: "ironsup", n: "철분제", re: /철분|페로미아|훼로|아이언|ferrous|\biron\b|헤모큐/i,
-            w: ["Ferritin(남)", "Ferritin(여)", "Iron", "TIBC", "Hemoglobin"], note: "복용 직후 채혈하면 혈청 철·포화도가 높게 나옵니다. 채혈 전 중단 시점은 의료진 안내를 따르세요." },
           { k: "apap", n: "아세트아미노펜", re: /아세트아미노펜|타이레놀|paracetamol|acetaminophen|세토펜|펜잘/i,
             w: ["ALT(GPT)", "AST(GOT)"], note: "고용량·장기 복용·음주 병행 시 간수치가 오를 수 있습니다." },
           { k: "hormone", n: "호르몬제", re: /피임약|경구\s*피임|호르몬\s*(요법|치료)|에스트로겐|프로게스|테스토스테론|estrogen|testosterone/i,
             w: ["Triglycerides", "Hemoglobin", "Hematocrit", "ALT(GPT)", "Fibrinogen"], note: "에스트로겐은 중성지방·응고인자를, 테스토스테론은 Hb/Hct를 올릴 수 있습니다." },
-          { k: "herbal", n: "한약·건강기능식품", re: /한약|건강기능|홍삼|영양제|보충제|밀크씨슬|녹즙|허브/i,
-            w: ["ALT(GPT)", "AST(GOT)", "GGT", "Potassium", "Creatinine"], note: "성분에 따라 간·신장 수치에 영향을 줄 수 있으니 의료진에게 성분을 알려주세요." },
         ];
+
+        /* ───────── 영양제·건강기능식품 ───────── */
+        const SUPPS = [
+          { k: "vitd", n: "비타민D", re: /비타민\s*D|비타민디|cholecalciferol|콜레칼시페롤/i, w: ["Vitamin D", "Calcium", "Phosphorus"],
+            note: "복용량에 따라 25-OH 비타민D 수치가 올라갑니다. 고용량을 장기간 복용하면 칼슘이 높아질 수 있어 Ca와 함께 확인합니다." },
+          { k: "calcium", n: "칼슘제", re: /칼슘\s*(보충|영양|제\b)|칼마디|칼시|calcium\s*(supp|carbonate|citrate)/i, w: ["Calcium", "Phosphorus", "Magnesium"],
+            note: "고용량 칼슘제는 혈중 칼슘을 높이고 철분·갑상선약 흡수를 방해합니다(복용 간격 4시간)." },
+          { k: "magnesium", n: "마그네슘", re: /마그네슘|magnesium|마그밀|산화마그네슘/i, w: ["Magnesium", "Potassium", "Calcium"],
+            note: "신기능이 저하되면 마그네슘이 축적될 수 있습니다. 설사가 잦으면 용량을 조정하세요." },
+          { k: "ironsup", n: "철분제", re: /철분|페로미아|훼로|아이언|ferrous|\biron\b|헤모큐/i, w: ["Ferritin(남)", "Ferritin(여)", "Iron", "TIBC", "Hemoglobin"],
+            note: "복용 직후 채혈하면 혈청 철·포화도가 높게 나옵니다. 채혈 전 중단 시점은 의료진 안내를 따르세요." },
+          { k: "b12folate", n: "비타민B12·엽산·B군", re: /비타민\s*B\s*12|\bB12\b|메코발라민|메치콜|엽산|folic|folate|B군|B\s*복합|비타민\s*B\s*복합/i, w: ["Vitamin B12", "Folate", "Homocysteine", "MCV"],
+            note: "복용 중에는 B12·엽산 수치가 보충 효과로 정상으로 보일 수 있습니다. 복용 중인데도 낮다면 흡수 문제를 의심합니다." },
+          { k: "vitc", n: "비타민C 고용량", re: /비타민\s*C|비타민씨|아스코르브|vitamin\s*c/i, w: ["Uric Acid", "Creatinine", "Iron", "Ferritin(남)", "Ferritin(여)"],
+            note: "하루 1g 이상 장기 복용 시 신결석 위험과 일부 검사(혈당·크레아티닌) 간섭이 가능합니다." },
+          { k: "zinc", n: "아연", re: /아연|zinc/i, w: ["Zinc", "Hemoglobin", "WBC", "Neutrophils"],
+            note: "고용량을 장기 복용하면 구리가 결핍되어 빈혈·백혈구 감소가 생길 수 있습니다." },
+          { k: "vita", n: "비타민A 고용량", re: /비타민\s*A|레티놀|retinol/i, w: ["ALT(GPT)", "AST(GOT)", "Calcium"], note: "과량 복용 시 간수치 상승과 고칼슘혈증이 올 수 있습니다." },
+          { k: "vitk", n: "비타민K", re: /비타민\s*K|\bK2\b|vitamin\s*K/i, w: ["PT/INR"], note: "와파린 복용 중이면 효과를 줄여 INR이 흔들릴 수 있습니다." },
+          { k: "potassium", n: "칼륨제·저염소금", re: /칼륨\s*(보충|제)|저염\s*소금|포타슘|potassium\s*supp/i, w: ["Potassium", "GFR", "Creatinine"], note: "ARB·ACE억제제나 신기능 저하가 있으면 고칼륨혈증 위험이 있습니다." },
+          { k: "biotin", n: "비오틴(검사 간섭)", re: /비오틴|biotin|비타민\s*B7|판토가/i, w: ["TSH", "Free T4", "Free T3", "Vitamin D", "Ferritin(남)", "Ferritin(여)", "Cortisol"],
+            note: "고용량 비오틴은 면역분석법 검사(TSH·FT4·FT3·비타민D·페리틴·호르몬 등)를 왜곡할 수 있어 채혈 2~3일 전 중단 여부를 의료진과 상의하세요." },
+          { k: "omega3", n: "오메가3", re: /오메가\s*-?3|omega|\bEPA\b|\bDHA\b|어유|크릴오일|rTG/i, w: ["Triglycerides", "LDL Cholesterol"], note: "중성지방을 낮추는 효과가 있으며, 고용량은 출혈 경향과 LDL 소폭 상승이 있을 수 있습니다." },
+          { k: "redyeast", n: "홍국(레드이스트라이스)", re: /홍국|레드\s*이스트|red\s*yeast|모나콜린/i, w: ["LDL Cholesterol", "ALT(GPT)", "CK"],
+            note: "로바스타틴과 같은 성분(모나콜린K)이 들어 있어 스타틴과 중복 복용하면 근육·간 부작용 위험이 커집니다." },
+          { k: "creatine", n: "크레아틴", re: /크레아틴|creatine/i, w: ["Creatinine", "GFR", "Cystatin C", "BUN"],
+            note: "크레아틴은 크레아티닌을 올려 신기능(GFR)을 실제보다 낮게 보이게 합니다. Cystatin C로 교차 확인하세요." },
+          { k: "protein", n: "단백질 보충제", re: /단백질\s*(보충|쉐이크|파우더)|프로틴|protein|\bWPC\b|\bBCAA\b/i, w: ["BUN", "Creatinine", "Uric Acid"], note: "고단백 섭취는 BUN과 요산을 올릴 수 있어 BUN/Cr 비 해석에 주의가 필요합니다." },
+          { k: "liversupp", n: "밀크씨슬·간영양제", re: /밀크\s*씨슬|실리마린|간\s*영양제|간\s*보호|우루사|UDCA|헛개|리버/i, w: ["ALT(GPT)", "AST(GOT)", "GGT"],
+            note: "간수치를 일부 낮추어 문제를 가릴 수 있습니다. 복용 중에도 상승하면 원인 평가가 필요합니다." },
+          { k: "dietpill", n: "다이어트 보조제·녹차추출물", re: /다이어트\s*(약|보조|보충)|녹차\s*추출|가르시니아|카테킨|체지방\s*감소|식욕\s*억제|펜터민|디에타민/i, w: ["ALT(GPT)", "AST(GOT)", "Potassium"],
+            note: "일부 제품(녹차추출물·가르시니아 등)에서 간독성이 보고되어 있습니다." },
+          { k: "ginseng", n: "인삼·홍삼", re: /홍삼|인삼|진세노|ginseng/i, w: ["Fasting Blood Sugar", "PT/INR"], note: "혈당 강하 작용과 항응고제와의 상호작용이 있을 수 있습니다." },
+          { k: "turmeric", n: "강황·커큐민", re: /강황|커큐민|curcumin|turmeric/i, w: ["ALT(GPT)", "AST(GOT)", "Ferritin(남)", "Ferritin(여)"], note: "드물게 간수치 상승이 있고, 철분 흡수를 줄이며 항응고 효과에 영향을 줄 수 있습니다." },
+          { k: "licorice", n: "감초(한약 포함)", re: /감초|licorice|글리시리진/i, w: ["Potassium", "Sodium"], note: "감초의 글리시리진은 가성 알도스테론증(저칼륨·고혈압·부종)을 일으킬 수 있습니다." },
+          { k: "coq10", n: "코엔자임Q10", re: /코엔자임|CoQ10|유비퀴놀|coenzyme/i, w: ["CK"], note: "검사에 미치는 영향은 적습니다. 스타틴 근육통 보조로 쓰이는 경우가 많습니다." },
+          { k: "herbal", n: "한약·기타 건강식품", re: /한약|보약|탕약|한방|건강기능|건강\s*식품|영양제|보충제/i, w: ["ALT(GPT)", "AST(GOT)", "GGT", "Potassium", "Creatinine"],
+            note: "성분에 따라 간·신장 수치에 영향을 줄 수 있으니 성분 목록을 의료진에게 알려주세요." },
+        ];
+        const SUPPN = {};
+        SUPPS.forEach((d) => (SUPPN[d.k] = d.n));
+        const MEDN = {};
+        MEDS.forEach((d) => (MEDN[d.k] = d.n));
+
+        // 환자 정보 화면의 선택 옵션 [키, 표시명, 예시]
+        const PICK = {
+          disease: [
+            ["대사·내분비", [["diabetes", "당뇨병"], ["prediabetes", "당뇨 전단계"], ["dyslip", "이상지질혈증(고지혈증)"], ["fatty", "지방간"], ["gout", "통풍·고요산혈증"], ["hypothy", "갑상선기능저하", "하시모토 등"], ["hyperthy", "갑상선기능항진", "그레이브스 등"], ["thyroid", "갑상선 결절·기타"]]],
+            ["심혈관·호흡", [["htn", "고혈압"], ["ascvd", "심뇌혈관질환", "협심증·심근경색·뇌졸중·부정맥"], ["osa", "수면무호흡"], ["lung", "만성 폐질환", "천식·COPD"]]],
+            ["간·소화·신장", [["liver", "간질환", "간염·간경변"], ["pancreas", "췌장 질환", "췌장염 등"], ["gi", "위장관 질환", "위염·궤양·염증성장질환"], ["ckd", "만성 신장질환"]]],
+            ["혈액·면역·기타", [["anemia", "빈혈", "철결핍·지중해빈혈 등"], ["autoimmune", "자가면역·류마티스"], ["cancer", "암·종양 병력"], ["alcohol", "잦은 음주"]]],
+          ],
+          med: [
+            ["당뇨약", [["metformin", "메트포르민", "글루코파지·다이아벡스"], ["insulin", "인슐린·설폰요소제", "글리메피리드·인슐린 주사"], ["sglt2", "SGLT2 억제제", "포시가·자디앙"], ["incretin", "DPP-4·GLP-1", "자누비아·트라젠타·오젬픽·위고비"]]],
+            ["혈압약", [["raas", "ARB·ACE억제제", "로사르탄·발사르탄·텔미사르탄"], ["ccb", "칼슘채널차단제", "암로디핀"], ["bb", "베타차단제", "비소프롤롤·카르베딜롤"], ["diuretic", "이뇨제", "푸로세미드·HCTZ·스피로노락톤"]]],
+            ["지질약", [["statin", "스타틴", "아토르바스타틴·로수바스타틴"], ["ezetimibe", "에제티미브", "제티아·로수젯"]]],
+            ["갑상선약", [["levo", "갑상선호르몬제", "씬지로이드"], ["antithy", "항갑상선제", "메티마졸"]]],
+            ["위장약", [["ppi", "위산억제제", "오메프라졸·에소메프라졸·케이캡"]]],
+            ["진통·혈액", [["nsaid", "소염진통제·아스피린", "이부프로펜·나프록센"], ["apap", "아세트아미노펜", "타이레놀"], ["anticoag", "항응고제", "와파린·자렐토·엘리퀴스"]]],
+            ["통풍약", [["uricolytic", "요산강하제", "알로푸리놀·페북소스타트"], ["colchicine", "콜히친", "콜킨"]]],
+            ["기타", [["steroid", "스테로이드", "프레드니솔론·메드롤"], ["antiepi", "항경련제", "발프로산·카르바마제핀"], ["antipsy", "비정형 항정신병약", "올란자핀·쿠에티아핀"], ["hormone", "호르몬제", "피임약·에스트로겐·테스토스테론"]]],
+          ],
+          supp: [
+            ["비타민·미네랄", [["vitd", "비타민D"], ["calcium", "칼슘"], ["magnesium", "마그네슘"], ["ironsup", "철분제"], ["b12folate", "B12·엽산·B군"], ["vitc", "비타민C 고용량"], ["zinc", "아연"], ["vita", "비타민A"], ["vitk", "비타민K"], ["potassium", "칼륨제·저염소금"], ["biotin", "비오틴", "헤어·네일 영양제"]]],
+            ["기능성·식물성", [["omega3", "오메가3"], ["redyeast", "홍국", "레드이스트라이스"], ["creatine", "크레아틴"], ["protein", "단백질 보충제"], ["liversupp", "밀크씨슬·간영양제", "우루사 포함"], ["dietpill", "다이어트 보조제", "녹차추출물·가르시니아"], ["ginseng", "인삼·홍삼"], ["turmeric", "강황·커큐민"], ["licorice", "감초(한약)"], ["coq10", "코엔자임Q10"], ["herbal", "한약·기타 건강식품"]]],
+          ],
+        };
 
         // 가족력 → 모니터링 항목
         const FAM = [
@@ -5978,9 +6054,9 @@
           if (s >= 120) return { t: "주의 혈압(120~129)", lv: 1, c: "var(--yel)" };
           return { t: "정상", lv: 0, c: "var(--grn)" };
         };
-        function patientCtx() {
-          const p = db.patient || {};
-          const P = { raw: p, flags: {}, flagSrc: {}, meds: [], medSet: new Set() };
+        function patientCtx(pOverride) {
+          const p = pOverride || db.patient || {};
+          const P = { raw: p, flags: {}, flagSrc: {}, meds: [], supps: [], medSet: new Set() };
           P.female = p.gender === "여";
           P.age = p.birth ? Math.floor((Date.now() - new Date(p.birth).getTime()) / 31557600000) : null;
           if (P.age != null && (isNaN(P.age) || P.age < 0 || P.age > 120)) P.age = null;
@@ -5993,19 +6069,34 @@
           P.fbs = parseFloat(p.fbs) || null;
           P.smoke = p.smoke || "비흡연";
           const dtxt = [p.disease, p.memo].filter(Boolean).join(" / ");
-          const mtxt = [p.meds, p.memo].filter(Boolean).join(" / ");
-          DIS.forEach((d) => {
-            if (kw(dtxt, d.re)) { P.flags[d.k] = true; P.flagSrc[d.k] = "입력"; }
-          });
-          if (P.flags.diabetes && P.flags.prediabetes) delete P.flags.prediabetes;
-          if ((P.flags.hypothy || P.flags.hyperthy) && P.flags.thyroid) delete P.flags.thyroid;
+          const mtxt = [p.meds, p.supps, p.memo].filter(Boolean).join(" / ");
+          const stxt = [p.supps, p.meds, p.memo].filter(Boolean).join(" / ");
+          // ① 선택한 질환
+          (p.diseaseSel || []).forEach((k) => { if (DISN[k]) { P.flags[k] = true; P.flagSrc[k] = "선택"; } });
+          // ② 직접 입력한 질환(키워드 인식)
+          DIS.forEach((d) => { if (!P.flags[d.k] && kw(dtxt, d.re)) { P.flags[d.k] = true; P.flagSrc[d.k] = "입력"; } });
+          const clean = () => {
+            if (P.flags.diabetes && P.flags.prediabetes) { delete P.flags.prediabetes; delete P.flagSrc.prediabetes; }
+            if ((P.flags.hypothy || P.flags.hyperthy) && P.flags.thyroid) { delete P.flags.thyroid; delete P.flagSrc.thyroid; }
+          };
+          clean();
+          // ③ 약물(선택 + 직접 입력)
+          const medSel = new Set(p.medSel || []), suppSel = new Set(p.suppSel || []);
           MEDS.forEach((m) => {
-            if (kw(mtxt, m.re)) {
-              P.meds.push(m);
+            if (medSel.has(m.k) || kw(mtxt, m.re)) {
+              P.meds.push(Object.assign({ src: medSel.has(m.k) ? "선택" : "입력" }, m));
               P.medSet.add(m.k);
               if (m.imp && !P.flags[m.imp] && !(m.imp === "diabetes" && P.flags.prediabetes)) { P.flags[m.imp] = true; P.flagSrc[m.imp] = "복용약으로 추정"; }
             }
           });
+          // ④ 영양제·건강기능식품
+          SUPPS.forEach((m) => {
+            if (suppSel.has(m.k) || kw(stxt, m.re)) {
+              P.supps.push(Object.assign({ src: suppSel.has(m.k) ? "선택" : "입력" }, m));
+              P.medSet.add(m.k);
+            }
+          });
+          clean();
           P.fam = p.familyHistory || [];
           return P;
         }
@@ -6460,7 +6551,7 @@
           if (chol) t.push("ALP와 GGT가 함께 올라 <b>담즙정체·담도 문제</b>(담석·약물·원발성 담관염 등) 패턴입니다." + (c.hish("Bilirubin Total") ? " 빌리루빈도 높아 담도 폐쇄 여부 확인이 시급합니다." : ""));
           else if (c.hish("ALP") && !c.hish("GGT") && c.S("GGT")) t.push(`ALP만 높고 GGT는 정상이라 <b>뼈 유래</b> 가능성(비타민D 결핍·골대사·성장기)이 있습니다${c.lo("Vitamin D") ? " — 비타민D도 낮습니다" : ""}.`);
           else if (c.hish("GGT") && !hep && !c.hish("ALP")) t.push("GGT 단독 상승은 음주·약물(항경련제 등)·지방간·담도 질환에서 흔하고, 인슐린 저항성·심혈관 위험과도 연관됩니다.");
-          if (c.P.meds.some((m) => ["statin", "apap", "antiepi", "herbal", "antithy"].includes(m.k))) t.push("복용 중인 약물·건강기능식품(" + c.P.meds.filter((m) => ["statin", "apap", "antiepi", "herbal", "antithy"].includes(m.k)).map((m) => m.n).join(", ") + ")도 원인일 수 있어 의사와 점검하세요.");
+          if (c.P.meds.concat(c.P.supps).some((m) => ["statin", "apap", "antiepi", "herbal", "antithy", "liversupp", "dietpill", "redyeast", "turmeric"].includes(m.k))) t.push("복용 중인 약물·건강기능식품(" + c.P.meds.concat(c.P.supps).filter((m) => ["statin", "apap", "antiepi", "herbal", "antithy", "liversupp", "dietpill", "redyeast", "turmeric"].includes(m.k)).map((m) => m.n).join(", ") + ")도 원인일 수 있어 의사와 점검하세요.");
           return { lv: lv0, text: t.join(" "), chips: [...names, "Bilirubin Total", "Albumin", "Platelets", "CK", "LDH", "Triglycerides", "Fasting Blood Sugar"],
             act: "음주·한약·건강기능식품·진통제를 잠시 점검/중단하고 4~6주 후 재검하세요. 지속되면 복부초음파, B·C형 간염 표지자, FibroScan을 상담하세요.", recheck: ["복부초음파", "B형·C형 간염 표지자"], dx: "간기능 이상" };
         });
@@ -6902,12 +6993,61 @@
           return { lv, text: t.join(" "), chips: ["Creatinine", "GFR", "Potassium", "Sodium", "Uric Acid", "Fasting Blood Sugar", "LDL Cholesterol"], act: "가정혈압을 주 3회 이상 기록(아침·저녁), 나트륨 5g(소금) 이하, 체중·음주 관리, 운동. 목표는 일반적으로 130/80 미만(의사 지시 우선).", recheck: [], dx: P.bp && P.bp.lv >= 2 ? "고혈압 범위" : null };
         });
 
+        // ㊳ 영양제·건강기능식품 영향
+        rule("suppint", "철·영양", "영양제·건강기능식품 영향 점검 · 복용 중인 제품 × 관련 수치", [], (c) => {
+          const P = c.P;
+          if (!P.supps.length) return null;
+          const t = []; let lv = 0; const ch = [];
+          const add = (l, s, names) => { lv = lvMax(lv, l); t.push(s); ch.push(...names); };
+          const sn = (k) => SUPPN[k];
+          const g = c.V;
+          if (c.med("creatine") && (c.hish("Creatinine") || (c.gfr != null && c.gfr < 90))) add(1, `<b>${sn("creatine")}</b> 복용 중입니다: 크레아티닌이 올라 GFR이 실제보다 낮게 계산될 수 있습니다. ${c.hish("Cystatin C") ? "다만 Cystatin C도 높아 실제 신기능 저하 가능성도 배제할 수 없습니다." : "Cystatin C로 교차 확인하거나 2주 중단 후 재검하면 구분할 수 있습니다."}`, ["Creatinine", "GFR", "Cystatin C"]);
+          if (c.med("protein") && (c.hish("BUN") || c.D.buncr > 20)) add(1, `<b>${sn("protein")}</b>·고단백 식사는 BUN과 BUN/Cr 비를 올릴 수 있어 탈수나 출혈로 단정하지 않고 함께 해석합니다.`, ["BUN", "Creatinine"]);
+          if (c.med("ironsup")) {
+            if (c.hish(c.ferName) || c.hi("Iron") || (c.D.tsat != null && c.D.tsat > 45)) add(1, "<b>철분제</b> 복용 중이라 혈청 철·포화도·페리틴이 높게 나왔을 수 있습니다. 채혈 전 중단 시점은 의료진과 상의하세요.", [c.ferName, "Iron", "TIBC"]);
+            else if ((c.ferr != null && c.ferr < 30) || c.lo("Hemoglobin")) add(1, "<b>철분제</b>를 복용하는데도 저장철/헤모글로빈이 낮습니다: 복용량·순응도, 흡수 방해(커피·차·제산제·위산억제제), 만성 출혈 여부를 확인하세요.", [c.ferName, "Hemoglobin", "Iron"]);
+          }
+          if (c.med("b12folate")) {
+            if (c.V("Vitamin B12") != null && c.V("Vitamin B12") < 300) add(2, "<b>B12/엽산 보충제</b>를 복용하는데도 B12가 낮습니다: 흡수장애(위산억제제·메트포르민·위 절제·악성빈혈)를 평가하고 주사제 필요 여부를 의사와 상의하세요.", ["Vitamin B12", "Homocysteine", "MCV"]);
+            else if (c.V("Vitamin B12") != null || c.V("Folate") != null) add(0, "<b>B12/엽산 보충제</b> 복용 중이라 해당 수치가 보충 효과로 정상일 수 있습니다.", ["Vitamin B12", "Folate"]);
+          }
+          if (c.med("vitd")) {
+            const vd = g("Vitamin D");
+            if (vd != null && vd > 100 || c.hi("Calcium")) add(2, "<b>비타민D</b> 복용 중 수치가 매우 높거나 칼슘이 올랐습니다: 과다 복용 가능성이 있어 용량 조정을 상담하세요.", ["Vitamin D", "Calcium"]);
+            else if (vd != null && vd < 30) add(1, "<b>비타민D</b>를 복용하는데도 수치가 낮습니다: 용량 부족, 지방 식사와 함께 복용하는지, 비만·흡수장애 여부를 확인하세요.", ["Vitamin D", "Calcium"]);
+          }
+          if (c.med("calcium") && c.hi("Calcium")) add(2, "<b>칼슘제</b> 복용 중 칼슘이 높습니다: 비타민D 병용 여부와 용량을 점검하고 PTH 확인을 고려하세요.", ["Calcium", "Phosphorus", "Vitamin D"]);
+          if (c.med("magnesium") && (c.hi("Magnesium") || (c.gfr != null && c.gfr < 60))) add(2, "<b>마그네슘</b> 복용 중 " + (c.hi("Magnesium") ? "수치가 높습니다" : "신기능이 낮아 축적 위험이 있습니다") + ": 용량 조정을 상담하세요.", ["Magnesium", "GFR", "Creatinine"]);
+          if (c.med("potassium") && (c.hish("Potassium") || (c.gfr != null && c.gfr < 60) || c.med("raas"))) add(2, "<b>칼륨제·저염소금</b>은 신기능 저하나 ARB/ACE억제제 병용 시 고칼륨혈증 위험이 있습니다.", ["Potassium", "GFR", "Creatinine"]);
+          if (c.med("licorice") && (c.lish("Potassium") || P.sbp >= 130 || c.hish("Sodium"))) add(2, "<b>감초</b>는 가성 알도스테론증(저칼륨·고혈압·부종)을 일으킬 수 있어 칼륨/혈압 이상과 연관될 수 있습니다. 중단 후 재검을 의사와 상의하세요.", ["Potassium", "Sodium"]);
+          if (c.med("redyeast")) {
+            if (c.med("statin")) add(2, "<b>홍국</b>과 스타틴을 함께 복용 중입니다: 같은 계열 성분의 중복으로 근육·간 부작용 위험이 커지므로 반드시 의사와 상의하세요.", ["LDL Cholesterol", "ALT(GPT)", "CK"]);
+            else if (c.hish("ALT(GPT)") || c.hish("CK")) add(1, "<b>홍국</b>은 스타틴과 유사한 작용이 있어 ALT/CK 상승의 원인일 수 있습니다.", ["ALT(GPT)", "CK"]);
+          }
+          if (c.med("liversupp") && (c.hish("ALT(GPT)") || c.hish("AST(GOT)") || c.hish("GGT"))) add(1, "<b>간영양제</b>를 복용하는데도 간수치가 높습니다: 간영양제는 원인을 해결하지 못하므로 음주·지방간·약물·바이러스 여부를 평가하세요.", ["ALT(GPT)", "AST(GOT)", "GGT"]);
+          if (c.med("dietpill") && (c.hish("ALT(GPT)") || c.hish("AST(GOT)") || c.hish("ALP"))) add(2, "<b>다이어트 보조제·녹차추출물</b>은 간독성 보고가 있어 간수치 상승과 겹치면 중단을 상담하세요.", ["ALT(GPT)", "AST(GOT)", "ALP"]);
+          if (c.med("turmeric")) { if (c.hish("ALT(GPT)") || c.hish("AST(GOT)")) add(1, "<b>강황·커큐민</b>은 드물게 간수치 상승과 관련됩니다.", ["ALT(GPT)", "AST(GOT)"]); if (c.med("anticoag")) add(1, "<b>강황</b>은 항응고제 효과에 영향을 줄 수 있습니다.", ["PT/INR"]); }
+          if (c.med("ginseng") && (c.med("anticoag") || c.med("insulin"))) add(1, "<b>인삼·홍삼</b>은 항응고제·혈당강하제와 상호작용할 수 있습니다.", ["Fasting Blood Sugar", "PT/INR"]);
+          if (c.med("vitk") && c.med("anticoag")) add(1, "<b>비타민K</b>는 와파린 효과를 줄여 INR 변동을 만들 수 있습니다.", ["PT/INR"]);
+          if (c.med("zinc") && (c.lish("Hemoglobin") || c.lo("WBC") || c.lo("Neutrophils"))) add(1, "<b>아연</b> 장기 고용량은 구리 결핍성 빈혈·백혈구 감소를 일으킬 수 있습니다(구리·세룰로플라스민 확인).", ["Hemoglobin", "WBC", "Zinc"]);
+          if (c.med("vita") && (c.hish("ALT(GPT)") || c.hi("Calcium"))) add(1, "<b>고용량 비타민A</b>는 간독성·고칼슘혈증과 연관될 수 있습니다.", ["ALT(GPT)", "Calcium"]);
+          if (c.med("vitc") && (c.hi("Uric Acid") || (c.gfr != null && c.gfr < 60))) add(1, "<b>고용량 비타민C</b>는 요산·옥살산 배설을 늘려 신결석 위험을 높이고 일부 검사에 간섭할 수 있습니다.", ["Uric Acid", "Creatinine"]);
+          if (c.med("omega3") && c.hish("Triglycerides")) add(1, "<b>오메가3</b>를 복용하는데도 중성지방이 높습니다: 식사·체중·혈당 관리가 우선이며, 필요하면 처방용 고용량 오메가3를 상담하세요.", ["Triglycerides", "LDL Cholesterol"]);
+          if (c.med("biotin") && c.any("TSH", "Free T4", "Free T3", "Vitamin D", "Cortisol")) add(1, "<b>비오틴</b> 복용 중입니다: TSH·FT4·FT3·비타민D·코르티솔 등 면역분석법 수치가 왜곡될 수 있어 이상 소견은 채혈 2~3일 전 중단 후 재검으로 확인하세요.", ["TSH", "Free T4", "Free T3", "Vitamin D", "Cortisol"]);
+          if (c.med("herbal") && (c.hish("ALT(GPT)") || c.hish("AST(GOT)") || c.hish("GGT") || c.hish("Creatinine"))) add(1, "<b>한약·건강식품</b> 복용 중 간/신장 수치가 높습니다: 성분 목록을 의사에게 알려 영향 여부를 확인하세요.", ["ALT(GPT)", "AST(GOT)", "GGT", "Creatinine"]);
+          if (!t.length) return null;
+          if (!lv) return { lv: 1, text: t.join(" "), chips: ch, act: "복용 중인 영양제는 검사 해석에 영향을 줄 수 있으니, 채혈 시 의료진에게 제품명과 용량을 함께 알려주세요.", recheck: [], dx: null };
+          return { lv, text: t.join(" "), chips: ch, act: "의심되는 제품은 임의로 늘리거나 갑자기 끊기보다 제품명·용량을 정리해 의료진과 상의하고, 필요하면 2~4주 중단 후 재검하세요.", recheck: [], dx: "영양제 영향 가능" };
+        });
+        R[R.length - 1].cond = (c) => c.P.supps.length > 0;
+
         window.__SYN_R = R;
 
         /* ───────── 규칙 실행 · 점수 ───────── */
         function runRules(c) {
           const out = [], ok = [], miss = [];
           R.forEach((r) => {
+            if (r.cond && !r.cond(c)) return;
             const lack = r.need.filter((n) => c.V(n) == null);
             const anyOk = !r.any || r.any.some((n) => c.V(n) != null);
             if (lack.length || !anyOk) { miss.push({ r, lack: lack.length ? lack : r.any }); return; }
@@ -7137,12 +7277,13 @@
           tiles.push(["🧪", "적용 범위", P.female ? "여성 기준 보정(Hb·Hct·RBC·Cr·요산·HDL) · 사용자 설정 우선" : "기본(남성) 기준 · 사용자 설정 우선"]);
           let s2 = `<div class="sy-tiles">${tiles.map((t) => `<div class="sy-tile"><div class="sy-tile-i">${t[0]}</div><div><div class="sy-sub">${t[1]}</div><div class="sy-tile-v">${t[2]}</div></div></div>`).join("")}</div>`;
           const fk = Object.keys(P.flags);
-          s2 += `<div class="sy-row"><span class="sy-lbl">인식된 지병</span>${fk.length ? fk.map((k) => `<span class="sy-pill">${esc(DISN[k])}${P.flagSrc[k] !== "입력" ? ` <i>(${esc(P.flagSrc[k])})</i>` : ""}</span>`).join("") : '<span class="sy-sub">환자 정보 탭에 지병이 입력되지 않았습니다</span>'}</div>`;
+          s2 += `<div class="sy-row"><span class="sy-lbl">인식된 지병</span>${fk.length ? fk.map((k) => `<span class="sy-pill">${esc(DISN[k])}${!["입력", "선택"].includes(P.flagSrc[k]) ? ` <i>(${esc(P.flagSrc[k])})</i>` : ""}</span>`).join("") : '<span class="sy-sub">환자 정보 탭에서 지병을 선택하거나 입력하세요</span>'}</div>`;
           s2 += `<div class="sy-row"><span class="sy-lbl">인식된 복용약</span>${P.meds.length ? P.meds.map((m) => `<span class="sy-pill">${esc(m.n)}</span>`).join("") : '<span class="sy-sub">없음/미입력</span>'}</div>`;
+          s2 += `<div class="sy-row"><span class="sy-lbl">인식된 영양제</span>${P.supps.length ? P.supps.map((m) => `<span class="sy-pill">${esc(m.n)}</span>`).join("") : '<span class="sy-sub">없음/미입력</span>'}</div>`;
           s2 += `<div class="sy-row"><span class="sy-lbl">가족력</span>${P.fam.length ? P.fam.map((f) => `<span class="sy-pill">${esc(f.relation)} · ${esc(f.disease)}</span>`).join("") : '<span class="sy-sub">없음/미입력</span>'}</div>`;
           s2 += `<div class="sy-row"><span class="sy-lbl">심혈관 위험도</span><span class="sy-pill">${esc(c.cv.cat)}</span><span class="sy-sub">참고 LDL 목표 &lt;${c.cv.ldl} mg/dL${c.cv.rf.length ? " · 위험인자: " + esc(c.cv.rf.join(", ")) : ""}</span></div>`;
           const miss = []; if (!P.age) miss.push("생년월일"); if (P.bmi == null) miss.push("키·체중"); if (!P.bp) miss.push("혈압"); miss.push("허리둘레·소변검사·음주량(앱에 입력 항목 없음)");
-          s2 += `<div class="sy-note">ℹ 질환·약물은 입력된 문장에서 키워드로 자동 인식합니다(‘당뇨 없음’처럼 부정 표현은 제외). 인식이 틀리면 <b>환자 정보</b> 탭의 현재 질환/복용 약물 칸을 수정하세요. 더 정확한 분석을 위해 보충하면 좋은 정보: ${esc(miss.join(", "))}.</div>`;
+          s2 += `<div class="sy-note">ℹ 질환·약물은 입력된 문장에서 키워드로 자동 인식합니다(‘당뇨 없음’처럼 부정 표현은 제외). 인식이 틀리면 <b>환자 정보</b> 탭에서 질환·복용약·영양제 선택을 수정하세요. 더 정확한 분석을 위해 보충하면 좋은 정보: ${esc(miss.join(", "))}.</div>`;
           h += sec("sy-s2", "👤 환자 프로필 · 위험요인", s2);
 
           /* S3 계통별 */
@@ -7201,7 +7342,7 @@
                 const lab = stLabel(o), target = tg === "__LDL__" ? `<${c.cv.ldl} (내 위험군)` : tg;
                 return `<tr><td>${esc(n)}</td><td><b style="color:${lab.c}">${o.val}</b></td><td class="sy-sub">${esc(target)}</td><td style="color:${lab.c}">${o.sev || o.band ? lab.t : "✓ 정상"}</td></tr>`;
               }).filter(Boolean).join("");
-              return `<div class="sy-mon"><div class="sy-mon-h">${esc(DISN[k])}${P.flagSrc[k] !== "입력" ? ` <span class="sy-sub">(${esc(P.flagSrc[k])})</span>` : ""}</div>${rows ? `<table class="sy-mt"><tbody>${rows}</tbody></table>` : '<div class="sy-sub">관련 검사 항목이 입력되지 않았습니다.</div>'}</div>`;
+              return `<div class="sy-mon"><div class="sy-mon-h">${esc(DISN[k])}${!["입력", "선택"].includes(P.flagSrc[k]) ? ` <span class="sy-sub">(${esc(P.flagSrc[k])})</span>` : ""}</div>${rows ? `<table class="sy-mt"><tbody>${rows}</tbody></table>` : '<div class="sy-sub">관련 검사 항목이 입력되지 않았습니다.</div>'}</div>`;
             }).join("") + "</div>";
           } else s7 += '<div class="sy-sub">환자 정보에 지병이 입력되지 않아 지병별 모니터링은 생략되었습니다.</div>';
           const dxs = {}; F.out.forEach((f) => { if (f.dx) dxs[f.dx] = Math.max(dxs[f.dx] || 0, f.lv); });
@@ -7209,6 +7350,9 @@
           s7 += `<div class="sy-sub-t" style="margin-top:16px">🔭 검사 결과로 새롭게 의심되는 상태 (진단이 아닌 후보)</div>` + (dxk.length ? `<div class="sy-row">${dxk.sort((a, b) => dxs[b] - dxs[a]).map((d) => `<span class="sy-pill ${LVN[dxs[d]][1]}">${esc(d)}</span>`).join("")}</div>` : '<div class="sy-ok">✅ 새로 의심되는 상태가 없습니다.</div>');
           if (P.meds.length) {
             s7 += `<div class="sy-sub-t" style="margin-top:16px">💊 복용약과 검사 수치의 연관</div><div class="sy-monitor">` + P.meds.map((m) => `<div class="sy-mon"><div class="sy-mon-h">${esc(m.n)}</div><div class="sy-sub" style="line-height:1.6">${esc(m.note)}</div>${m.w.length ? `<div class="sy-chips">${c.chips(m.w) || '<span class="sy-sub">관련 항목 미입력</span>'}</div>` : ""}</div>`).join("") + "</div>";
+          }
+          if (P.supps.length) {
+            s7 += `<div class="sy-sub-t" style="margin-top:16px">🌿 영양제·건강기능식품과 검사 수치의 연관</div><div class="sy-monitor">` + P.supps.map((m) => `<div class="sy-mon"><div class="sy-mon-h">${esc(m.n)}</div><div class="sy-sub" style="line-height:1.6">${esc(m.note)}</div>${m.w.length ? `<div class="sy-chips">${c.chips(m.w) || '<span class="sy-sub">관련 항목 미입력</span>'}</div>` : ""}</div>`).join("") + "</div>";
           }
           const fams = P.fam.map((f) => ({ f, m: FAM.find((x) => x.re.test(f.disease || "")) })).filter((x) => x.m);
           if (fams.length) {
@@ -7266,6 +7410,41 @@
           if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => alert(txt));
           else { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) { alert(txt); } ta.remove(); }
         };
+        /* ───────── 환자 정보 선택 옵션 UI ───────── */
+        const pkEl = (id) => document.getElementById(id);
+        const PK_MAP = [["pick-disease", "diseaseSel", "disease"], ["pick-meds", "medSel", "med"], ["pick-supps", "suppSel", "supp"]];
+        function renderPickers() {
+          const p = db.patient || {};
+          PK_MAP.forEach(([id, key, cat]) => {
+            const el = pkEl(id);
+            if (!el) return;
+            const on = new Set(p[key] || []);
+            el.innerHTML = PICK[cat].map((g) => `<div class="pk-grp"><div class="pk-gt">${esc(g[0])}</div><div class="pk-chips">${g[1].map((it) => `<button type="button" class="pk-chip${on.has(it[0]) ? " on" : ""}" onclick="pickToggle('${key}','${it[0]}')">${on.has(it[0]) ? "✓ " : ""}${esc(it[1])}${it[2] ? `<small>${esc(it[2])}</small>` : ""}</button>`).join("")}</div></div>`).join("");
+          });
+          updatePickPreview();
+        }
+        function updatePickPreview() {
+          const el = pkEl("pick-preview");
+          if (!el) return;
+          const gv = (id) => { const e = pkEl(id); return e ? e.value : ""; };
+          const P = patientCtx(Object.assign({}, db.patient, { disease: gv("pt-disease"), meds: gv("pt-meds"), supps: gv("pt-supps"), memo: gv("pt-memo") }));
+          const pill = (n, src) => `<span class="sy-pill">${esc(n)} <i>${esc(src)}</i></span>`;
+          const dk = Object.keys(P.flags);
+          const row = (l, arr) => `<div class="sy-row"><span class="sy-lbl">${l}</span>${arr.length ? arr.join("") : '<span class="sy-sub">없음</span>'}</div>`;
+          el.innerHTML = `<div class="pk-pv-t">🧬 종합결과분석에 반영되는 항목 <span class="pk-hint">선택 항목 + 직접 입력 문장에서 자동 인식</span></div>
+            ${row("질환", dk.map((k) => pill(DISN[k], P.flagSrc[k])))}${row("복용약", P.meds.map((m) => pill(m.n, m.src)))}${row("영양제", P.supps.map((m) => pill(m.n, m.src)))}
+            <div class="pk-hint" style="margin-top:6px">※ 선택 항목은 누르는 즉시 저장됩니다. 직접 입력한 내용은 아래 💾 저장 버튼을 눌러야 저장됩니다.</div>`;
+        }
+        window.renderPickers = renderPickers;
+        window.updatePickPreview = updatePickPreview;
+        window.pickToggle = (key, k) => {
+          const p = db.patient, a = new Set(p[key] || []);
+          if (a.has(k)) a.delete(k); else a.add(k);
+          p[key] = [...a];
+          persist();
+          renderPickers();
+        };
+
         window.__SYN = { buildCtx, patientCtx, core, analyze, classify, runRules };
       })();
     </script>
